@@ -1,5 +1,5 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on: workflow_dispatch
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -8,13 +8,18 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 9.3.1
-      - run: keytool -genkeypair -v -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - run: gradle assembleDebug
+          gradle-version: current
+      - name: Build
+        run: |
+          unzip -q "$(find . -name '*.zip' | head -n1)" -d src
+          cd "$(dirname "$(find src -name 'settings.gradle*' | head -n1)")"
+          if [ -f .env.example ] && [ ! -f .env ]; then cp .env.example .env; fi
+          sed -i '/signingConfig = signingConfigs.getByName("debugConfig")/d' app/build.gradle.kts
+          if [ -f gradlew ]; then bash gradlew assembleDebug; else gradle assembleDebug; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: my-apk
+          path: src/**/build/outputs/apk/debug/*.apk
